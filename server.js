@@ -435,7 +435,8 @@ function startServer() {
     checkAndUpdate();
   }, { timezone: 'Asia/Shanghai' });
 
-  app.listen(PORT, () => {
+  // 仅绑定本地回环地址，避免局域网设备直接访问（express.static 会暴露整个目录）
+  app.listen(PORT, '127.0.0.1', () => {
     const data = loadData();
     console.log('╔══════════════════════════════════════╗');
     console.log('║   双色球智能推算系统 - 已启动        ║');

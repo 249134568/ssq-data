@@ -129,6 +129,8 @@ async function fetch500Xml() {
     const blue = parseInt((parts[1] || '').trim(), 10);
     if (red.length === 6 && blue > 0) {
       const fullPeriod = period.length === 5 ? '20' + period : period;
+      // 仅保留 2013 年及以后（与 cwl API 数据范围一致，避免混入无奖金详情的更早期次）
+      if (fullPeriod < '2013001') break;
       const dateStr = opentime.split(' ')[0];
       const dateObj = new Date(dateStr);
       const dayOfWeek = ['日', '一', '二', '三', '四', '五', '六'][dateObj.getDay()];
@@ -153,30 +155,26 @@ async function main() {
   const latestLocal = localData.length > 0 ? localData[0].period : null;
   console.log(`[Fetch] 本地最新期号: ${latestLocal || '无'}`);
 
-  let cwlRows = [];
+  // 1) cwl.gov.cn JSON API（返回原始 item，需经 convertCwlEntry 转换）
+  let remoteEntries = [];
   try {
-    cwlRows = await fetchCwlData(30);
-    console.log(`[Fetch] cwl.gov.cn 返回 ${cwlRows.length} 期数据`);
+    const cwlRows = await fetchCwlData(30);
+    remoteEntries = cwlRows.map(convertCwlEntry).filter(Boolean);
+    console.log(`[Fetch] cwl.gov.cn 返回 ${remoteEntries.length} 期数据`);
   } catch (e) {
     console.warn(`[Fetch] cwl.gov.cn 获取失败: ${e.message}，尝试 500.com XML 回退...`);
   }
 
-  if (cwlRows.length === 0) {
-    // Fallback: 500.com XML for basic balls only (no prize detail)
+  // 2) 回退：500.com XML（fetch500Xml 已输出最终格式，不可再过 convertCwlEntry，
+  //    否则 red 已是数组 → ".split is not a function" 崩溃，定时更新全部失败）
+  if (remoteEntries.length === 0) {
     const xmlRows = await fetch500Xml();
     if (xmlRows.length === 0) {
       console.log('[Fetch] 所有数据源均失败，退出');
       process.exit(0);
     }
     console.log(`[Fetch] 500.com XML 返回 ${xmlRows.length} 期基础数据（无奖品详情）`);
-    cwlRows = xmlRows;
-  }
-
-  // Convert all entries
-  const remoteEntries = cwlRows.map(convertCwlEntry).filter(Boolean);
-  if (remoteEntries.length === 0) {
-    console.log('[Fetch] 数据转换失败，退出');
-    process.exit(0);
+    remoteEntries = xmlRows;
   }
 
   const remoteLatest = remoteEntries[0];
