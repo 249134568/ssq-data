@@ -11,6 +11,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4
@@ -26,8 +27,9 @@ jobs:
           distribution: zulu
           java-version: 21
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      # ubuntu runner 预装 Android SDK；setup-android@v3 在新镜像上 sdkmanager 许可证报错，改用直接接受许可
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
 
       - name: Install mobile dependencies
         working-directory: mobile
