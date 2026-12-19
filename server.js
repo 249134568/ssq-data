@@ -411,7 +411,9 @@ app.post('/api/update', async (req, res) => {
 });
 
 // ========== Start Server (callable from Electron) ==========
-function startServer() {
+// 端口自适配：Windows 上端口可能被系统排除范围（Hyper-V/WSL/HTTP.sys）锁定，
+// 固定端口会 EACCES/EADDRINUSE 无法启动。从 PORT 起依次 +1 重试，onReady 回传实际端口。
+function startServer(onReady) {
   // Cron Jobs
   cron.schedule('30,35,40,45,50,55 21 * * 0,2,4', () => {
     console.log('[定时] 开奖时段检查触发');
@@ -435,20 +437,35 @@ function startServer() {
     checkAndUpdate();
   }, { timezone: 'Asia/Shanghai' });
 
-  // 仅绑定本地回环地址，避免局域网设备直接访问（express.static 会暴露整个目录）
-  app.listen(PORT, '127.0.0.1', () => {
-    const data = loadData();
-    console.log('╔══════════════════════════════════════╗');
-    console.log('║   双色球智能推算系统 - 已启动        ║');
-    console.log('╠══════════════════════════════════════╣');
-    console.log(`║   地址: http://localhost:${PORT}          ║`);
-    console.log(`║   数据: ${data.length} 期                      ║`);
-    console.log(`║   最新: 第 ${data[0]?.period || '无'} 期              ║`);
-    console.log('║   自动更新: 已开启                    ║');
-    console.log('╚══════════════════════════════════════╝');
+  const MAX_PORT_ATTEMPTS = 20;
 
-    setTimeout(() => checkAndUpdate(), 5000);
-  });
+  const tryListen = (port, attemptsLeft) => {
+    // 仅绑定本地回环地址，避免局域网设备直接访问（express.static 会暴露整个目录）
+    const server = app.listen(port, '127.0.0.1', () => {
+      console.log('╔══════════════════════════════════════╗');
+      console.log('║   双色球智能推算系统 - 已启动        ║');
+      console.log('╠══════════════════════════════════════╣');
+      console.log(`║   地址: http://localhost:${port}          ║`);
+      console.log(`║   数据: ${loadData().length} 期                      ║`);
+      console.log('║   自动更新: 已开启                    ║');
+      console.log('╚══════════════════════════════════════╝');
+
+      setTimeout(() => checkAndUpdate(), 5000);
+      if (typeof onReady === 'function') onReady(port);
+    });
+
+    server.on('error', (err) => {
+      if ((err.code === 'EACCES' || err.code === 'EADDRINUSE') && attemptsLeft > 0) {
+        console.log(`[服务] 端口 ${port} 不可用(${err.code})，尝试 ${port + 1}...`);
+        tryListen(port + 1, attemptsLeft - 1);
+      } else {
+        console.error(`[服务] 无法监听端口: ${err.message}`);
+        if (typeof onReady === 'function') onReady(null, err);
+      }
+    });
+  };
+
+  tryListen(PORT, MAX_PORT_ATTEMPTS);
 }
 
 module.exports = { app, setFetchPage, startServer };

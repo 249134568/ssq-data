@@ -75,27 +75,35 @@ app.on('ready', () => {
   // Tell server to use user data directory
   process.env.SSQ_DATA_FILE = DATA_FILE;
 
-  // Start Express server with Electron scraper
+  // Start Express server with Electron scraper.
+  // 端口可能被系统占用(HTTP.sys/Hyper-V 保留范围)，server 会自动 +1 换端口，
+  // 通过 onReady 回传实际端口后再加载窗口页面。
   const { setFetchPage, startServer } = require('./server');
   setFetchPage(fetchPageElectron);
-  startServer();
+  startServer((port, err) => {
+    if (err || !port) {
+      const { dialog } = require('electron');
+      dialog.showErrorBox('启动失败', '无法监听本地端口: ' + (err ? err.message : '未知错误'));
+      app.quit();
+      return;
+    }
 
-  // Create main window
-  mainWindow = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    title: '双色球数据分析',
-    autoHideMenuBar: true,
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
-    },
-  });
+    mainWindow = new BrowserWindow({
+      width: 1200,
+      height: 800,
+      title: '双色球数据分析',
+      autoHideMenuBar: true,
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+      },
+    });
 
-  mainWindow.loadURL('http://localhost:8765');
+    mainWindow.loadURL(`http://localhost:${port}`);
 
-  mainWindow.on('closed', () => {
-    mainWindow = null;
+    mainWindow.on('closed', () => {
+      mainWindow = null;
+    });
   });
 });
 
