@@ -1,5 +1,27 @@
 [
   {
+    "period": "2026146",
+    "date": "2026-12-20(日)",
+    "red": [
+      2,
+      11,
+      13,
+      15,
+      25,
+      31
+    ],
+    "blue": 14,
+    "sales": "",
+    "pool": "",
+    "firstPrizeCount": "",
+    "firstPrizeAmount": "",
+    "secondPrizeCount": "",
+    "secondPrizeAmount": "",
+    "prizes": {},
+    "firstPrizeDetail": "",
+    "nextPool": ""
+  },
+  {
     "period": "2026145",
     "date": "2026-12-17(四)",
     "red": [
